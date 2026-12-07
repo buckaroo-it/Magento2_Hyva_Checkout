@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Hosted Fields for Bancontact: with "Hosted Fields" enabled for Bancontact in the Magento 2 plugin, the card details are entered in the checkout, with the Bancontact placeholders and styling settings; without it the shopper is redirected to Buckaroo. Needs a Magento 2 plugin with Bancontact Hosted Fields (BTI-2256).
+
+### Removed
+
+- Bancontact Client Side Encryption, and the Client Side Encryption script the checkout loaded on every page (BTI-2256).
+
 ### Fixed
 
 - The Apple Pay express button on the product and cart page now shows the "Button type" set in the admin instead of always "Buy"; it falls back to "Buy" with a Magento 2 plugin that doesn't send the setting (BTI-2132).
