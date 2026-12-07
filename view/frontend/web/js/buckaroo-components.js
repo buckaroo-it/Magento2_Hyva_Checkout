@@ -96,71 +96,6 @@ function initializeBuckarooComponents() {
                 }
             });
 
-            function buckaroo_load_sdk() {
-                return new Promise(resolve => {
-                    const script = document.createElement('script');
-                    script.type = 'text/javascript';
-                    script.src = '//static.buckaroo.nl/script/ClientSideEncryption001.js';
-                    script.async = true;
-                    script.onload = resolve;
-                    document.head.appendChild(script);
-                })
-            }
-
-            buckaroo_load_sdk().then(() => {
-                window.buckarooCseHasLoaded = true;
-                hyva.formValidation.addRule('bk-validateCardNumber', (value) => {
-                    if (!BuckarooClientSideEncryption.V001.validateCardNumber(value.replace(/\s+/g, ''))) {
-                        return 'Please enter a valid creditcard number.';
-                    };
-                    return true;
-                });
-
-                hyva.formValidation.addRule('bk-validateCardCvc', (value, options, field, context) => {
-                    if (!BuckarooClientSideEncryption.V001.validateCvc(
-                            value,
-                            context.determineIssuer(context.cardNumber)
-                        )) {
-                        return 'Please enter a valid Cvc number.';
-                    };
-                    return true;
-                });
-
-                hyva.formValidation.addRule('bk-validateCardHolderName', (value) => {
-                    if (!BuckarooClientSideEncryption.V001.validateCardholderName(value)) {
-                        return 'Please enter a valid card holder name.';
-                    };
-                    return true;
-                });
-
-                hyva.formValidation.addRule('bk-ValidateYear', (value) => {
-                    const message = 'Enter a valid year number.';
-
-                    if (value.length === 0) {
-                        return message;
-                    }
-                    const parts = value.split("/");
-                    if (!BuckarooClientSideEncryption.V001.validateYear(parts[1])) {
-                        return message;
-                    };
-                    return true;
-                });
-
-                hyva.formValidation.addRule('bk-ValidateMonth', (value) => {
-                    const message = 'Enter a valid month number.';
-                    if (value.length === 0) {
-                        return message;
-                    }
-
-                    const parts = value.split("/");
-                    if (!BuckarooClientSideEncryption.V001.validateMonth(parts[0])) {
-                        return message;
-                    };
-                    return true;
-                });
-                window.dispatchEvent(new CustomEvent("buckaroo-cse-load"));
-            })
-
             if (typeof Magewire !== 'undefined') {
                 Magewire.hook('element.removed', (el, component) => {
                     if (el.id !== undefined && el.id.indexOf('payment-method-view-buckaroo_magento2') > -1) {
@@ -394,59 +329,80 @@ function initializeBuckarooComponents() {
             }
         },
 
-        credicards($el) {
+        /**
+         * Alpine state of a Hosted Fields form
+         *
+         * @param {Element} $el
+         * @param {Object} hostedFields Hosted Fields integration of the payment method (creditcards.js)
+         * @param {String} eventPrefix  Prefix of the window events of that integration
+         * @param {Function} onPaid     Stores the submitted session: (paymentData) => Promise
+         */
+        hostedFields($el, hostedFields, eventPrefix, onPaid) {
             return Object.assign((typeof hyva !== 'undefined' ? hyva.formValidation($el) : {}), {
                 oauthTokenError: '',
                 paymentError: '',
                 isPayButtonDisabled: false,
                 hostedFieldsReady: false,
 
-                async initCreditCardFields() {
-                    if (window.buckarooHostedFields) {
-                        await window.buckarooHostedFields.getOAuthToken();
+                async initHostedFields() {
+                    if (hostedFields) {
+                        await hostedFields.getOAuthToken();
+                        this.oauthTokenError = hostedFields.oauthTokenError;
+                        this.paymentError = hostedFields.paymentError;
                     }
                 },
 
                 async resetHostedFields() {
-                    if (window.buckarooHostedFields) {
-                        await window.buckarooHostedFields.resetHostedFields();
+                    if (hostedFields) {
+                        await hostedFields.resetHostedFields();
                     }
                 },
 
                 register() {
-                    window.addEventListener('buckaroo-hosted-fields-ready', () => {
+                    window.addEventListener(eventPrefix + '-ready', () => {
                         this.hostedFieldsReady = true;
                         this.oauthTokenError = '';
                         this.paymentError = '';
                     });
 
-                    window.addEventListener('buckaroo-hosted-fields-validation', (event) => {
+                    window.addEventListener(eventPrefix + '-validation', (event) => {
                         this.isPayButtonDisabled = !event.detail.isValid;
                     });
 
-                    window.addEventListener('buckaroo-hosted-fields-reset', () => {
-                        this.oauthTokenError = window.buckarooHostedFields.oauthTokenError;
-                        this.paymentError = window.buckarooHostedFields.paymentError;
-                        this.isPayButtonDisabled = window.buckarooHostedFields.isPayButtonDisabled;
+                    window.addEventListener(eventPrefix + '-reset', () => {
+                        this.oauthTokenError = hostedFields.oauthTokenError;
+                        this.paymentError = hostedFields.paymentError;
+                        this.isPayButtonDisabled = hostedFields.isPayButtonDisabled;
                     });
 
                     window.buckarooTask = async () => {
                         if (this.hostedFieldsReady && !this.isPayButtonDisabled) {
-                            const paymentData = await window.buckarooHostedFields.processPayment();
+                            const paymentData = await hostedFields.processPayment();
                             if (paymentData) {
-                                await this.$wire.updatedEncryptedData(
-                                    paymentData.encryptedCardData,
-                                    paymentData.service
-                                );
+                                await onPaid.call(this, paymentData);
                             } else {
-                                this.oauthTokenError = window.buckarooHostedFields.oauthTokenError;
-                                this.paymentError = window.buckarooHostedFields.paymentError;
-                                this.isPayButtonDisabled = window.buckarooHostedFields.isPayButtonDisabled;
+                                this.oauthTokenError = hostedFields.oauthTokenError;
+                                this.paymentError = hostedFields.paymentError;
+                                this.isPayButtonDisabled = hostedFields.isPayButtonDisabled;
                             }
                         }
                     };
                 }
             })
+        },
+
+        credicards($el) {
+            const component = this.hostedFields(
+                $el,
+                window.buckarooHostedFields,
+                'buckaroo-hosted-fields',
+                async function (paymentData) {
+                    await this.$wire.updatedEncryptedData(paymentData.encryptedCardData, paymentData.service);
+                }
+            );
+            component.initCreditCardFields = component.initHostedFields;
+
+            return component;
         },
 
         giftcards($el) {
@@ -626,74 +582,14 @@ function initializeBuckarooComponents() {
         },
 
         mrCash($el) {
-            return Object.assign((typeof hyva !== 'undefined' ? hyva.formValidation($el) : {}), {
-                cseHasLoaded: window.buckarooCseHasLoaded,
-                cardHolder: '',
-                cardNumber: '',
-                cardExpiration: '',
-
-                updateCardHolder(event) {
-                    this.cardHolder = event.target.value;
-                    this.onChange();
-                },
-
-                updateCardNumber(event) {
-                    this.cardNumber = event.target.value;
-                    this.onChange();
-                },
-
-                updateCardExpiration(event) {
-                    this.cardExpiration = event.target.value;
-                    this.onChange();
-                },
-
-                onChange() {
-                    // Called by template on change events
-                },
-
-                async saveEncryptedData() {
-                    let parts = this.cardExpiration.split('/');
-                    const year = parts[1];
-                    const month = parts[0];
-                    const enc = new Promise((resolve) => {
-                        BuckarooClientSideEncryption.V001.encryptCardData(
-                            this.cardNumber,
-                            year,
-                            month,
-                            '',
-                            this.cardHolder,
-                            function(encryptedCardData) {
-                                resolve(encryptedCardData);
-                            });
-                    })
-                    return await enc;
-                },
-
-                register() {
-                    window.addEventListener('buckaroo-cse-load', () => {
-                        this.cseHasLoaded = true;
-                    }, {
-                        once: true
-                    })
-
-                    const formValid = async () => {
-                        try {
-                            await this.validate();
-                            return true;
-                        } catch (error) {
-                            return false;
-                        }
-                    }
-
-                    window.buckarooTask = async () => {
-                        const isValid = await formValid();
-                        if (this.cseHasLoaded && isValid) {
-                            const encryptedCardData = await this.saveEncryptedData();
-                            await this.$wire.updatedEncryptedData(encryptedCardData);
-                        }
-                    };
+            return this.hostedFields(
+                $el,
+                window.buckarooBancontactHostedFields,
+                'buckaroo-bancontact-hosted-fields',
+                async function (paymentData) {
+                    await this.$wire.updatedEncryptedData(paymentData.encryptedCardData);
                 }
-            })
+            );
         },
 
         voucher($el, ajaxUrl) {
@@ -1781,27 +1677,16 @@ function initializeBuckarooComponents() {
 
         Alpine.data('buckarooMrCash', () => {
             return {
-                cseHasLoaded: false,
-                cardHolder: '',
-                cardNumber: '',
-                cardExpiration: '',
+                oauthTokenError: '',
+                paymentError: '',
+                isPayButtonDisabled: false,
+                hostedFieldsReady: false,
                 init() {
                     if (window.buckaroo && window.buckaroo.mrCash) {
                         Object.assign(this, window.buckaroo.mrCash(this.$el));
                         if (this.register) this.register();
+                        if (this.initHostedFields) this.initHostedFields();
                     }
-                },
-                updateCardHolder(event) {
-                    this.cardHolder = event.target.value;
-                    if (this.onChange) this.onChange();
-                },
-                updateCardNumber(event) {
-                    this.cardNumber = event.target.value;
-                    if (this.onChange) this.onChange();
-                },
-                updateCardExpiration(event) {
-                    this.cardExpiration = event.target.value;
-                    if (this.onChange) this.onChange();
                 }
             };
         });
@@ -1816,23 +1701,4 @@ document.addEventListener('alpine:init', () => {
 // Initialize immediately if Alpine is already loaded
 if (typeof Alpine !== 'undefined' && Alpine.version) {
     initializeBuckarooComponents();
-}
-
-// Performance optimization: Preload critical resources
-if (typeof window !== 'undefined') {
-    const preloadBuckarooSDK = () => {
-        if (!window.buckarooCseHasLoaded) {
-            const link = document.createElement('link');
-            link.rel = 'preload';
-            link.as = 'script';
-            link.href = '//static.buckaroo.nl/script/ClientSideEncryption001.js';
-            document.head.appendChild(link);
-        }
-    };
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', preloadBuckarooSDK);
-    } else {
-        preloadBuckarooSDK();
-    }
 }
