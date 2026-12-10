@@ -72,7 +72,7 @@ class MethodList implements \Magento\Framework\View\Element\Block\ArgumentInterf
             "emandate" => "emandate.png",
             "pospayment" => "pos.png",
             "voucher" => "svg/vouchers.svg",
-            "paybybank" => "paybybank.gif",
+            "paybybank" => "svg/paybybank.svg",
         ];
 
         $name = "svg/{$method}.svg";
