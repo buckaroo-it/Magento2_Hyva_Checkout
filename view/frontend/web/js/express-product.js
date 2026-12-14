@@ -20,7 +20,8 @@
     var DEFAULT_TEXTS = {
         processingTitle: 'Your payment is being processed.',
         processingNote: 'Please do not close or refresh this page.',
-        noProductForm: 'Please select your product options and use Add to Cart.'
+        noProductForm: 'Please select your product options and use Add to Cart.',
+        invalidQty: 'Please enter a quantity greater than 0.'
     };
 
     function text(key) {
@@ -100,8 +101,12 @@
             }
 
             var selection = productSelection.read();
-            if (!selection.id || !(parseFloat(selection.qty) > 0)) {
+            if (!selection.id) {
                 showError(text('noProductForm'), fallback);
+                return false;
+            }
+            if (!(parseFloat(selection.qty) > 0)) {
+                showError(text('invalidQty'), fallback);
                 return false;
             }
 
