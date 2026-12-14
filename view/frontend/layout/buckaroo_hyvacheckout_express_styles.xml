@@ -5,5 +5,13 @@
     <head>
         <css src="Buckaroo_HyvaCheckout::css/buckaroo-components.css"/>
         <css src="Buckaroo_Magento2::css/express-payments.css"/>
+        <script src="Buckaroo_HyvaCheckout::js/express-product.js"/>
     </head>
+    <body>
+        <referenceContainer name="before.body.end">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="buckaroo.hyva.express.texts"
+                   template="Buckaroo_HyvaCheckout::express/texts.phtml"/>
+        </referenceContainer>
+    </body>
 </page>

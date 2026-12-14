@@ -87,6 +87,12 @@
             event.stopPropagation();
             self.start();
         });
+        // Coming back from iDEAL with the browser's back button restores the page as it was left: busy
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) {
+                self.setBusy(false);
+            }
+        });
     };
 
     IdealFastCheckout.prototype.position = function () {
@@ -131,28 +137,15 @@
     };
 
     /**
-     * Product page: the add-to-cart form must be complete before the order is started
+     * Product page: same check as the Add to Cart button, before the order is started; the form is read at
+     * this moment, as Magento submits it to add the product to the cart
      */
     IdealFastCheckout.prototype.readProductForm = function () {
-        var form = document.getElementById('product_addtocart_form');
-        if (!form) {
-            this.showError('Unable to find the product form.');
+        var express = window.BuckarooHyvaExpress;
+        if (!express || !express.productSelection.validate(this.showError.bind(this))) {
             return null;
         }
-        if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
-            form.reportValidity();
-            return null;
-        }
-
-        var data = new FormData(form);
-        var qty = parseFloat(data.get('qty') || '1');
-        if (!data.get('product') || !(qty > 0)) {
-            this.showError('Please check the product and quantity.');
-            return null;
-        }
-
-        data.delete('form_key');
-        return new URLSearchParams(data).toString();
+        return express.productSelection.serialize();
     };
 
     IdealFastCheckout.prototype.start = function () {
@@ -227,11 +220,24 @@
         window.location.assign(typeof url === 'string' && url !== '' ? url : this.config.successUrl);
     };
 
+    /**
+     * While busy the full-page overlay is shown; it stays until the shopper is sent on to iDEAL
+     */
     IdealFastCheckout.prototype.setBusy = function (busy) {
+        var processing = window.BuckarooHyvaExpress && window.BuckarooHyvaExpress.processing;
+
         this.busy = busy;
         this.button.disabled = busy;
         this.button.setAttribute('aria-busy', busy ? 'true' : 'false');
-        this.container.classList.toggle('opacity-50', busy);
+        if (processing) {
+            if (busy) {
+                processing.show();
+            } else {
+                processing.hide();
+            }
+        } else {
+            this.container.classList.toggle('opacity-50', busy);
+        }
     };
 
     IdealFastCheckout.prototype.showError = function (message) {
