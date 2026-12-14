@@ -748,6 +748,12 @@ function initializeBuckarooComponents() {
             resolve: null,
             reject: null,
             isPaying: false,
+            // Completes the open Apple Pay sheet with the outcome of the order request
+            settleAuthorization: null,
+            // Milliseconds to wait for the order request before completing the Apple Pay sheet. Apple Pay ends
+            // the session after about 30 seconds; a request still running then is one whose answer from Buckaroo
+            // is late (the order is kept pending for it).
+            authorizationTimeoutMs: 25000,
 
             init() {
                 const hasConfig = this.$el.dataset.hasConfig === 'true';
@@ -894,12 +900,27 @@ function initializeBuckarooComponents() {
 
                     await this.$wire.call('updateData', formattedData, billingContact, cardNetwork);
 
-                    this.resolve();
+                    const success = { status: window.ApplePaySession.STATUS_SUCCESS, errors: [] };
+                    const failure = { status: window.ApplePaySession.STATUS_FAILURE, errors: [] };
 
-                    return {
-                        status: window.ApplePaySession.STATUS_SUCCESS,
-                        errors: [],
-                    };
+                    // The order is placed after this (startApplePay). Complete the sheet with the outcome of that
+                    // request instead of reporting success before it ran.
+                    return new Promise((resolveSheet) => {
+                        let settled = false;
+                        const settle = (succeeded) => {
+                            if (settled) {
+                                return;
+                            }
+                            settled = true;
+                            this.settleAuthorization = null;
+                            resolveSheet(succeeded ? success : failure);
+                        };
+
+                        this.settleAuthorization = settle;
+                        setTimeout(() => settle(true), this.authorizationTimeoutMs);
+
+                        this.resolve();
+                    });
                 } catch (error) {
                     console.error('[Apple Pay] captureFunds error:', error);
                     this.reject(error);
@@ -956,7 +977,10 @@ function initializeBuckarooComponents() {
                 // beginPayment() creates the Apple Pay session synchronously inside this click
                 this.beginPayment()
                     .then(() => hyvaCheckout.order.place())
+                    .then((result) => this.completeAuthorization(this.isOrderPlaced(result)))
                     .catch((error) => {
+                        // No order was placed: a sheet waiting for it must not report success
+                        this.completeAuthorization(false);
                         if (error && error.message !== 'Apple Pay was cancelled.') {
                             console.error('[Apple Pay] Payment failed:', error);
                             window.buckaroo.showTemporaryBanner('Apple Pay payment failed. Please try again.', 'error');
@@ -965,6 +989,33 @@ function initializeBuckarooComponents() {
                     .finally(() => {
                         this.isPaying = false;
                     });
+            },
+
+            /**
+             * Complete the Apple Pay sheet, if it still waits for the order request
+             * @param {boolean} succeeded
+             */
+            completeAuthorization(succeeded) {
+                if (typeof this.settleAuthorization === 'function') {
+                    this.settleAuthorization(succeeded);
+                }
+            },
+
+            /**
+             * Whether hyvaCheckout.order.place() placed the order. It resolves without an error also when the
+             * server refused the order (it shows the message itself); Hyvä marks a placed order as navigator.finished.
+             * @param {*} result
+             * @returns {boolean}
+             */
+            isOrderPlaced(result) {
+                if (!result) {
+                    return false;
+                }
+                const config = hyvaCheckout.config;
+                if (config && typeof config.isSetFlag === 'function') {
+                    return !!config.isSetFlag('navigator.finished');
+                }
+                return true;
             }
         }));
 
