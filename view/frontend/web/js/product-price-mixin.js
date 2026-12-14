@@ -284,63 +284,6 @@
             }
 
             return null;
-        },
-
-        validateConfigurableOptions: function (productForm) {
-            productForm = productForm || document.querySelector('#product_addtocart_form');
-            if (!productForm) {
-                return true;
-            }
-
-            var missingOptions = [];
-            var seenAttributes = {};
-            var fields = productForm.querySelectorAll('[name^="super_attribute"]');
-
-            fields.forEach(function (field) {
-                var match = field.name.match(/super_attribute\[(\d+)]/);
-                if (!match || seenAttributes[match[1]]) {
-                    return;
-                }
-
-                seenAttributes[match[1]] = true;
-                var value = field.value;
-
-                if (!value || value === '') {
-                    missingOptions.push(this.getConfigurableAttributeLabel(match[1], productForm));
-                }
-            }.bind(this));
-
-            if (missingOptions.length > 0) {
-                return {
-                    isValid: false,
-                    message: 'Please select: ' + missingOptions.join(', ')
-                };
-            }
-
-            return true;
-        },
-
-        getConfigurableAttributeLabel: function (attributeId, productForm) {
-            var swatch = productForm.querySelector(
-                'div.swatch-attribute[data-attribute-id="' + attributeId + '"]'
-            );
-            if (swatch) {
-                var swatchLabel = swatch.querySelector('.swatch-attribute-label');
-                if (swatchLabel) {
-                    return swatchLabel.textContent.replace('*', '').trim();
-                }
-            }
-
-            var select = productForm.querySelector('select[name="super_attribute[' + attributeId + ']"]');
-            if (select) {
-                var field = select.closest('.field');
-                var selectLabel = field ? field.querySelector('label span, label') : null;
-                if (selectLabel) {
-                    return selectLabel.textContent.replace('*', '').trim();
-                }
-            }
-
-            return 'Option';
         }
     };
 }));
