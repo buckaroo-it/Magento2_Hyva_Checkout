@@ -748,6 +748,15 @@ function initializeBuckarooComponents() {
             resolve: null,
             reject: null,
             isPaying: false,
+            // Completes the open Apple Pay sheet with the outcome of the order request
+            settleAuthorization: null,
+            // Whether a Place Order click waits for the sheet's authorization; a second authorization on the same
+            // sheet (after a failed one) has no order request to wait for
+            awaitingAuthorization: false,
+            // Milliseconds to wait for the order request before completing the Apple Pay sheet. Apple Pay ends
+            // the session after about 30 seconds; a request still running then is one whose answer from Buckaroo
+            // is late (the order is kept pending for it).
+            authorizationTimeoutMs: 25000,
 
             init() {
                 const hasConfig = this.$el.dataset.hasConfig === 'true';
@@ -836,6 +845,7 @@ function initializeBuckarooComponents() {
                 return new Promise((resolve, reject) => {
                     this.resolve = resolve;
                     this.reject = reject;
+                    this.awaitingAuthorization = true;
 
                     try {
                         // Copies: the Apple Pay session may change the objects it receives,
@@ -874,6 +884,18 @@ function initializeBuckarooComponents() {
              * @returns {object} Status response for Apple Pay session
              */
             async captureFunds(payment) {
+                // Apple's session limit counts from the authorization, so the timeout below does too
+                const authorizedAt = Date.now();
+                const success = { status: window.ApplePaySession.STATUS_SUCCESS, errors: [] };
+                const failure = { status: window.ApplePaySession.STATUS_FAILURE, errors: [] };
+
+                if (!this.awaitingAuthorization) {
+                    // Retry on a sheet whose attempt already failed: no order is placed for it. The shopper
+                    // closes the sheet and uses Place Order again.
+                    return failure;
+                }
+                this.awaitingAuthorization = false;
+
                 try {
                     const billingContact = payment && payment.billingContact
                         ? JSON.stringify(payment.billingContact)
@@ -894,12 +916,25 @@ function initializeBuckarooComponents() {
 
                     await this.$wire.call('updateData', formattedData, billingContact, cardNetwork);
 
-                    this.resolve();
+                    // The order is placed after this (startApplePay). Complete the sheet with the outcome of that
+                    // request instead of reporting success before it ran.
+                    return new Promise((resolveSheet) => {
+                        let settled = false;
+                        const settle = (succeeded) => {
+                            if (settled) {
+                                return;
+                            }
+                            settled = true;
+                            this.settleAuthorization = null;
+                            resolveSheet(succeeded ? success : failure);
+                        };
 
-                    return {
-                        status: window.ApplePaySession.STATUS_SUCCESS,
-                        errors: [],
-                    };
+                        this.settleAuthorization = settle;
+                        const remainingMs = this.authorizationTimeoutMs - (Date.now() - authorizedAt);
+                        setTimeout(() => settle(true), Math.max(0, remainingMs));
+
+                        this.resolve();
+                    });
                 } catch (error) {
                     console.error('[Apple Pay] captureFunds error:', error);
                     this.reject(error);
@@ -956,7 +991,10 @@ function initializeBuckarooComponents() {
                 // beginPayment() creates the Apple Pay session synchronously inside this click
                 this.beginPayment()
                     .then(() => hyvaCheckout.order.place())
+                    .then((result) => this.completeAuthorization(this.isOrderPlaced(result)))
                     .catch((error) => {
+                        // No order was placed: a sheet waiting for it must not report success
+                        this.completeAuthorization(false);
                         if (error && error.message !== 'Apple Pay was cancelled.') {
                             console.error('[Apple Pay] Payment failed:', error);
                             window.buckaroo.showTemporaryBanner('Apple Pay payment failed. Please try again.', 'error');
@@ -965,6 +1003,33 @@ function initializeBuckarooComponents() {
                     .finally(() => {
                         this.isPaying = false;
                     });
+            },
+
+            /**
+             * Complete the Apple Pay sheet, if it still waits for the order request
+             * @param {boolean} succeeded
+             */
+            completeAuthorization(succeeded) {
+                if (typeof this.settleAuthorization === 'function') {
+                    this.settleAuthorization(succeeded);
+                }
+            },
+
+            /**
+             * Whether hyvaCheckout.order.place() placed the order. It resolves without an error also when the
+             * server refused the order (it shows the message itself); Hyvä marks a placed order as navigator.finished.
+             * @param {*} result
+             * @returns {boolean}
+             */
+            isOrderPlaced(result) {
+                if (!result) {
+                    return false;
+                }
+                const config = hyvaCheckout.config;
+                if (config && typeof config.isSetFlag === 'function') {
+                    return !!config.isSetFlag('navigator.finished');
+                }
+                return true;
             }
         }));
 
