@@ -25,6 +25,11 @@ class Voucher extends Component\Form implements EvaluationInterface
     private const SERVICE_CODE = 'buckaroovoucher';
 
     /**
+     * Layout name of the Hyvä payment method list component
+     */
+    private const PAYMENT_METHOD_LIST = 'checkout.payment.methods';
+
+    /**
      * Amounts within this distance of each other count as equal
      */
     private const AMOUNT_TOLERANCE = 0.01;
@@ -111,12 +116,14 @@ class Voucher extends Component\Form implements EvaluationInterface
     }
 
     /**
-     * Refresh the price summary after a voucher was applied
+     * Refresh the price summary and the payment methods after a voucher was applied.
+     * Some payment methods cannot pay the remaining amount of a partly paid order.
      */
     public function refreshTotals(): void
     {
         $this->canSubmit = $this->isFullyPaid();
         $this->emit('payment_method_selected', ['method' => self::METHOD_CODE]);
+        $this->emitToRefresh(self::PAYMENT_METHOD_LIST);
     }
 
     private function isFullyPaid(): bool

@@ -32,6 +32,11 @@ class Giftcards extends Component\Form implements EvaluationInterface
     private const METHOD_CODE = 'buckaroo_magento2_giftcards';
 
     /**
+     * Layout name of the Hyvä payment method list component
+     */
+    private const PAYMENT_METHOD_LIST = 'checkout.payment.methods';
+
+    /**
      * Amounts within this distance of each other count as equal
      */
     private const AMOUNT_TOLERANCE = 0.01;
@@ -210,6 +215,8 @@ class Giftcards extends Component\Form implements EvaluationInterface
         $this->canSubmit = $this->isFullyPaid();
         // Refresh the price summary so the paid amount shows at once
         $this->emit('payment_method_selected', ['method' => self::METHOD_CODE]);
+        // Refresh the payment methods: some of them cannot pay the remaining amount
+        $this->emitToRefresh(self::PAYMENT_METHOD_LIST);
 
         $this->sendResponse($this->createResponse($result));
     }
