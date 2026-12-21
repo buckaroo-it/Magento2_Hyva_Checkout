@@ -99,6 +99,41 @@ class GiftcardsTest extends TestCase
         self::assertSame(0.0, $this->lastEmittedParams($component)['remainder_amount']);
     }
 
+    /**
+     * Some payment methods cannot pay the remaining amount, so the payment method list is refreshed
+     * together with the price summary
+     */
+    public function testAnAcceptedCardRefreshesThePaymentMethodsAndThePriceSummary(): void
+    {
+        $this->configureInline(true);
+        $this->applyService->method('apply')->willReturn($this->createResult(24.0));
+        $this->groupTransaction->method('getAlreadyPaid')->willReturn(10.0);
+
+        $component = $this->createComponent();
+        $component->applyGiftcard('fashioncheque', '123', '456');
+
+        self::assertContains(
+            ['event' => 'refresh', 'params' => [], 'to' => 'checkout.payment.methods'],
+            $this->emittedEvents($component)
+        );
+        self::assertContains(
+            ['event' => 'payment_method_selected', 'params' => [['method' => 'buckaroo_magento2_giftcards']]],
+            $this->emittedEvents($component)
+        );
+    }
+
+    public function testARefusedCardDoesNotRefreshThePaymentMethods(): void
+    {
+        $this->configureInline(true);
+        $this->applyService->method('apply')
+            ->willThrowException(new PartialPaymentRejectedException(__('Card does not exist')));
+
+        $component = $this->createComponent();
+        $component->applyGiftcard('fashioncheque', '123', '456');
+
+        self::assertSame([], $this->emittedEvents($component));
+    }
+
     public function testAnOrderPaidByVouchersOnlyIsNoGiftcardPayment(): void
     {
         $this->groupTransaction->method('getAlreadyPaid')->willReturn(34.0);
@@ -193,6 +228,13 @@ class GiftcardsTest extends TestCase
             $giftcardFactory,
             $this->partialPaymentMethods
         );
+    }
+
+    private function emittedEvents(Giftcards $component): array
+    {
+        return array_map(function ($event) {
+            return $event->serialize();
+        }, $component->getEventQueue());
     }
 
     private function lastEmittedParams(Giftcards $component): array
