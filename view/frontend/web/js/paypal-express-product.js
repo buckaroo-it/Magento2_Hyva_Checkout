@@ -92,11 +92,10 @@
         onShippingChangeHandler: function (data, actions) {
             var self = this;
 
-            if (typeof window.jQuery !== 'undefined') {
-                var form = window.jQuery('#product_addtocart_form');
-                if (form.length && typeof form.valid === 'function' && form.valid() === false) {
-                    return actions.reject();
-                }
+            // The options can be changed while the PayPal window is open
+            var form = document.getElementById('product_addtocart_form');
+            if (!form || (typeof form.checkValidity === 'function' && !form.checkValidity())) {
+                return actions.reject();
             }
 
             return hyvaPaypal.post(this.restBase + '/buckaroo/paypal-express/quote/create', {
@@ -198,20 +197,11 @@
             this.displayErrorMessage('You have canceled the payment request.');
         },
 
+        /**
+         * The product form at this moment, as Magento submits it to add the product to the cart
+         */
         getOrderData: function () {
-            var form = document.getElementById('product_addtocart_form');
-            if (!form) {
-                return '';
-            }
-
-            if (typeof window.jQuery !== 'undefined') {
-                var $form = window.jQuery(form);
-                if ($form.length) {
-                    return $form.serialize();
-                }
-            }
-
-            return new URLSearchParams(new FormData(form)).toString();
+            return window.BuckarooHyvaExpress.productSelection.serialize();
         },
 
         displayErrorMessage: function (message) {
@@ -226,10 +216,16 @@
             }
         },
 
+        /**
+         * Runs when the PayPal button is clicked, before its window opens: same check as the Add to Cart button
+         */
         validateBeforePaypalOrder: function () {
-            var optionsResult = this.validateConfigurableOptions();
-            if (optionsResult !== true) {
-                return optionsResult;
+            var express = window.BuckarooHyvaExpress;
+            if (!express || !express.productSelection.validate(this.displayErrorMessage.bind(this))) {
+                return {
+                    isValid: false,
+                    message: 'Please select all product options before continuing.'
+                };
             }
 
             var total = this.getProductTotalPrice();

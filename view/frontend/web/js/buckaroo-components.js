@@ -1,20 +1,13 @@
 /**
- * NOTICE OF LICENSE
+ * Buckaroo Magento 2 payment module (https://www.buckaroo.eu/)
  *
- * This source file is subject to the MIT License
- * It is available through the world-wide-web at this URL:
- * https://tldrlegal.com/license/mit-license
- * If you are unable to obtain it through the world-wide-web, please send an email
- * to support@buckaroo.nl so we can send you a copy immediately.
+ * Copyright (c) Buckaroo B.V.
+ * See LICENSE for license details.
  *
- * DISCLAIMER
- *
- * Do not edit or add to this file if you wish to upgrade this module to newer
- * versions in the future. If you wish to customize this module for your
- * needs please contact support@buckaroo.nl for more information.
+ * Support: support@buckaroo.nl
  *
  * @copyright Copyright (c) Buckaroo B.V.
- * @license   https://tldrlegal.com/license/mit-license
+ * @license   MIT
  */
 
 // Buckaroo Alpine.js Components for Hyva Checkout
@@ -103,71 +96,6 @@ function initializeBuckarooComponents() {
                 }
             });
 
-            function buckaroo_load_sdk() {
-                return new Promise(resolve => {
-                    const script = document.createElement('script');
-                    script.type = 'text/javascript';
-                    script.src = '//static.buckaroo.nl/script/ClientSideEncryption001.js';
-                    script.async = true;
-                    script.onload = resolve;
-                    document.head.appendChild(script);
-                })
-            }
-
-            buckaroo_load_sdk().then(() => {
-                window.buckarooCseHasLoaded = true;
-                hyva.formValidation.addRule('bk-validateCardNumber', (value) => {
-                    if (!BuckarooClientSideEncryption.V001.validateCardNumber(value.replace(/\s+/g, ''))) {
-                        return 'Please enter a valid creditcard number.';
-                    };
-                    return true;
-                });
-
-                hyva.formValidation.addRule('bk-validateCardCvc', (value, options, field, context) => {
-                    if (!BuckarooClientSideEncryption.V001.validateCvc(
-                            value,
-                            context.determineIssuer(context.cardNumber)
-                        )) {
-                        return 'Please enter a valid Cvc number.';
-                    };
-                    return true;
-                });
-
-                hyva.formValidation.addRule('bk-validateCardHolderName', (value) => {
-                    if (!BuckarooClientSideEncryption.V001.validateCardholderName(value)) {
-                        return 'Please enter a valid card holder name.';
-                    };
-                    return true;
-                });
-
-                hyva.formValidation.addRule('bk-ValidateYear', (value) => {
-                    const message = 'Enter a valid year number.';
-
-                    if (value.length === 0) {
-                        return message;
-                    }
-                    const parts = value.split("/");
-                    if (!BuckarooClientSideEncryption.V001.validateYear(parts[1])) {
-                        return message;
-                    };
-                    return true;
-                });
-
-                hyva.formValidation.addRule('bk-ValidateMonth', (value) => {
-                    const message = 'Enter a valid month number.';
-                    if (value.length === 0) {
-                        return message;
-                    }
-
-                    const parts = value.split("/");
-                    if (!BuckarooClientSideEncryption.V001.validateMonth(parts[0])) {
-                        return message;
-                    };
-                    return true;
-                });
-                window.dispatchEvent(new CustomEvent("buckaroo-cse-load"));
-            })
-
             if (typeof Magewire !== 'undefined') {
                 Magewire.hook('element.removed', (el, component) => {
                     if (el.id !== undefined && el.id.indexOf('payment-method-view-buckaroo_magento2') > -1) {
@@ -254,6 +182,7 @@ function initializeBuckarooComponents() {
         showTemporaryBanner(message, type = 'success') {
             const banner = document.createElement('div');
             const isSuccess = type === 'success';
+            const isInfo = type === 'info';
 
             banner.className = 'buckaroo-notification';
             banner.setAttribute('data-type', type);
@@ -262,17 +191,21 @@ function initializeBuckarooComponents() {
                 <div class="buckaroo-notification-content">
                     <div class="buckaroo-notification-message">
                         <svg class="buckaroo-notification-icon" viewBox="0 0 20 20">
-                            ${isSuccess
+                            ${isInfo
+                                ? '<path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>'
+                                : isSuccess
                                 ? '<path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>'
                                 : '<path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>'
                             }
                         </svg>
                         <span class="buckaroo-notification-text"></span>
                     </div>
-                    <button class="buckaroo-notification-close" onclick="this.closest('.buckaroo-notification').remove()">×</button>
+                    <button type="button" class="buckaroo-notification-close">×</button>
                 </div>
             `;
             banner.querySelector('.buckaroo-notification-text').textContent = String(message ?? '');
+            // No inline handler: the Hyvä checkout's Content Security Policy blocks those
+            banner.querySelector('.buckaroo-notification-close').addEventListener('click', () => banner.remove());
 
             document.body.appendChild(banner);
 
@@ -396,59 +329,80 @@ function initializeBuckarooComponents() {
             }
         },
 
-        credicards($el) {
+        /**
+         * Alpine state of a Hosted Fields form
+         *
+         * @param {Element} $el
+         * @param {Object} hostedFields Hosted Fields integration of the payment method (creditcards.js)
+         * @param {String} eventPrefix  Prefix of the window events of that integration
+         * @param {Function} onPaid     Stores the submitted session: (paymentData) => Promise
+         */
+        hostedFields($el, hostedFields, eventPrefix, onPaid) {
             return Object.assign((typeof hyva !== 'undefined' ? hyva.formValidation($el) : {}), {
                 oauthTokenError: '',
                 paymentError: '',
                 isPayButtonDisabled: false,
                 hostedFieldsReady: false,
 
-                async initCreditCardFields() {
-                    if (window.buckarooHostedFields) {
-                        await window.buckarooHostedFields.getOAuthToken();
+                async initHostedFields() {
+                    if (hostedFields) {
+                        await hostedFields.getOAuthToken();
+                        this.oauthTokenError = hostedFields.oauthTokenError;
+                        this.paymentError = hostedFields.paymentError;
                     }
                 },
 
                 async resetHostedFields() {
-                    if (window.buckarooHostedFields) {
-                        await window.buckarooHostedFields.resetHostedFields();
+                    if (hostedFields) {
+                        await hostedFields.resetHostedFields();
                     }
                 },
 
                 register() {
-                    window.addEventListener('buckaroo-hosted-fields-ready', () => {
+                    window.addEventListener(eventPrefix + '-ready', () => {
                         this.hostedFieldsReady = true;
                         this.oauthTokenError = '';
                         this.paymentError = '';
                     });
 
-                    window.addEventListener('buckaroo-hosted-fields-validation', (event) => {
+                    window.addEventListener(eventPrefix + '-validation', (event) => {
                         this.isPayButtonDisabled = !event.detail.isValid;
                     });
 
-                    window.addEventListener('buckaroo-hosted-fields-reset', () => {
-                        this.oauthTokenError = window.buckarooHostedFields.oauthTokenError;
-                        this.paymentError = window.buckarooHostedFields.paymentError;
-                        this.isPayButtonDisabled = window.buckarooHostedFields.isPayButtonDisabled;
+                    window.addEventListener(eventPrefix + '-reset', () => {
+                        this.oauthTokenError = hostedFields.oauthTokenError;
+                        this.paymentError = hostedFields.paymentError;
+                        this.isPayButtonDisabled = hostedFields.isPayButtonDisabled;
                     });
 
                     window.buckarooTask = async () => {
                         if (this.hostedFieldsReady && !this.isPayButtonDisabled) {
-                            const paymentData = await window.buckarooHostedFields.processPayment();
+                            const paymentData = await hostedFields.processPayment();
                             if (paymentData) {
-                                await this.$wire.updatedEncryptedData(
-                                    paymentData.encryptedCardData,
-                                    paymentData.service
-                                );
+                                await onPaid.call(this, paymentData);
                             } else {
-                                this.oauthTokenError = window.buckarooHostedFields.oauthTokenError;
-                                this.paymentError = window.buckarooHostedFields.paymentError;
-                                this.isPayButtonDisabled = window.buckarooHostedFields.isPayButtonDisabled;
+                                this.oauthTokenError = hostedFields.oauthTokenError;
+                                this.paymentError = hostedFields.paymentError;
+                                this.isPayButtonDisabled = hostedFields.isPayButtonDisabled;
                             }
                         }
                     };
                 }
             })
+        },
+
+        credicards($el) {
+            const component = this.hostedFields(
+                $el,
+                window.buckarooHostedFields,
+                'buckaroo-hosted-fields',
+                async function (paymentData) {
+                    await this.$wire.updatedEncryptedData(paymentData.encryptedCardData, paymentData.service);
+                }
+            );
+            component.initCreditCardFields = component.initHostedFields;
+
+            return component;
         },
 
         giftcards($el) {
@@ -458,6 +412,8 @@ function initializeBuckarooComponents() {
                 cardNumber: '',
                 canSubmit:false,
                 isSubmitting: false,
+                pendingResponse: null,
+                applyingFromPlaceOrder: false,
 
                 updateCard(event) {
                     this.card = event.target.value;
@@ -514,98 +470,111 @@ function initializeBuckarooComponents() {
                 },
 
                 displayGenericSuccess() {
-                    if (typeof hyvaCheckout !== 'undefined' && hyvaCheckout.order && hyvaCheckout.order.refreshTotals) {
-                        try {
-                            hyvaCheckout.order.refreshTotals();
-                        } catch (e) {
-                            // Silent fail
-                        }
-                    }
-
-                    const message = 'Giftcard has been applied successfully! The order total will be updated.';
-                    window.buckaroo.showTemporaryBanner(message, 'success');
-
+                    // No response arrived in time: the server state is unknown, so reload to show it
+                    window.buckaroo.showTemporaryBanner(
+                        'Checking your giftcard. The page will reload to show the current order total.',
+                        'info'
+                    );
                     setTimeout(() => {
                         window.location.reload();
                     }, 3000);
                 },
 
-                async waitForGiftcardResponse(timeout = 3000) {
+                /**
+                 * Resolves with the next giftcard response. The response itself is handled once,
+                 * by the listener registered in listenToSubmit().
+                 */
+                waitForGiftcardResponse(timeout = 3000) {
                     return new Promise((resolve, reject) => {
-                        let responseReceived = false;
-
-                        const handleResponse = (response) => {
-                            if (responseReceived) return;
-                            responseReceived = true;
-                            this.handleGiftcardResponse(response);
-                            resolve(response);
-                        };
-
-                        const eventHandler = (event) => {
-                            handleResponse(event.detail);
-                        };
-
-                        window.addEventListener('buckaroo-giftcard-response', eventHandler, { once: true });
-
-                        if (this.$wire && this.$wire.on) {
-                            this.$wire.on('giftcard_response', handleResponse);
-                        }
-
+                        this.pendingResponse = resolve;
                         setTimeout(() => {
-                            if (!responseReceived) {
-                                window.removeEventListener('buckaroo-giftcard-response', eventHandler);
+                            if (this.pendingResponse === resolve) {
+                                this.pendingResponse = null;
                                 reject(new Error('Timeout waiting for giftcard response'));
                             }
                         }, timeout);
                     });
                 },
 
-                handleGiftcardResponse(response) {
+                onGiftcardResponse(response) {
+                    this.handleGiftcardResponse(response);
+                    if (this.pendingResponse) {
+                        const resolve = this.pendingResponse;
+                        this.pendingResponse = null;
+                        resolve(response);
+                    }
+                },
+
+                async handleGiftcardResponse(response) {
+                    const fromPlaceOrder = this.applyingFromPlaceOrder;
                     if (response.error) {
                         this.displayError(response.error);
-                    } else if(response.remainder_amount === undefined) {
+                        return;
+                    }
+                    if (response.remainder_amount === undefined) {
                         this.displayError(response.message);
-                    } else if (response.remainder_amount == 0) {
+                        return;
+                    }
+
+                    this.cardNumber = '';
+                    this.pin = '';
+                    this.displaySuccess(response);
+
+                    // Giftcards cover the order: place it, as the voucher step does. When Place Order
+                    // itself applied the card, that placement is already running and continues.
+                    if ((parseFloat(response.remainder_amount) || 0) < 0.005 && !this.canSubmit) {
                         this.canSubmit = true;
-                        this.displaySuccess({
-                            ...response,
-                            message: 'Giftcard applied successfully. You can now complete your order.'
-                        });
-                    } else if (response.remainder_amount != 0) {
-                        this.displaySuccess(response);
+                        if (!fromPlaceOrder) {
+                            try {
+                                await hyvaCheckout.order.place();
+                            } catch (error) {
+                                this.canSubmit = false;
+                                this.displayError('Your order could not be placed. Please try again.');
+                            }
+                        }
                     }
                 },
 
                 displaySuccess(response) {
                     window.buckaroo.showTemporaryBanner(response.message, 'success');
-
-                    // Refresh page to show updated totals after successful giftcard application
-                    setTimeout(() => {
-                        window.location.reload();
-                    }, 3000);
                 },
 
                 displayError(message) {
                     window.buckaroo.showTemporaryBanner(message, 'error');
                 },
 
+                /**
+                 * One listener for the whole page: the server sends each response as the browser
+                 * event `buckaroo-giftcard-response`, and it goes to the giftcard form currently
+                 * shown, also after the payment method was switched and the form rendered again
+                 */
                 listenToSubmit() {
-                    if (this.$wire && this.$wire.on) {
-                        this.$wire.on('giftcard_response', (response) => {
-                            this.handleGiftcardResponse(response);
+                    window.buckarooActiveGiftcards = this;
+
+                    const dispatch = (response) => {
+                        if (window.buckarooActiveGiftcards) {
+                            window.buckarooActiveGiftcards.onGiftcardResponse(response);
+                        }
+                    };
+
+                    if (!window.buckarooGiftcardsListening) {
+                        window.buckarooGiftcardsListening = true;
+                        window.addEventListener('buckaroo-giftcard-response', (event) => {
+                            dispatch(event.detail);
                         });
                     }
-
-                    window.addEventListener('buckaroo-giftcard-response', (event) => {
-                        this.handleGiftcardResponse(event.detail);
-                    });
                 },
 
                 register() {
                     this.listenToSubmit();
                     window.buckarooTask = async () => {
                         if(!this.canSubmit) {
-                            await this.submit();
+                            this.applyingFromPlaceOrder = true;
+                            try {
+                                await this.submit();
+                            } finally {
+                                this.applyingFromPlaceOrder = false;
+                            }
                         }
                     };
                 },
@@ -613,80 +582,22 @@ function initializeBuckarooComponents() {
         },
 
         mrCash($el) {
-            return Object.assign((typeof hyva !== 'undefined' ? hyva.formValidation($el) : {}), {
-                cseHasLoaded: window.buckarooCseHasLoaded,
-                cardHolder: '',
-                cardNumber: '',
-                cardExpiration: '',
-
-                updateCardHolder(event) {
-                    this.cardHolder = event.target.value;
-                    this.onChange();
-                },
-
-                updateCardNumber(event) {
-                    this.cardNumber = event.target.value;
-                    this.onChange();
-                },
-
-                updateCardExpiration(event) {
-                    this.cardExpiration = event.target.value;
-                    this.onChange();
-                },
-
-                onChange() {
-                    // Called by template on change events
-                },
-
-                async saveEncryptedData() {
-                    let parts = this.cardExpiration.split('/');
-                    const year = parts[1];
-                    const month = parts[0];
-                    const enc = new Promise((resolve) => {
-                        BuckarooClientSideEncryption.V001.encryptCardData(
-                            this.cardNumber,
-                            year,
-                            month,
-                            '',
-                            this.cardHolder,
-                            function(encryptedCardData) {
-                                resolve(encryptedCardData);
-                            });
-                    })
-                    return await enc;
-                },
-
-                register() {
-                    window.addEventListener('buckaroo-cse-load', () => {
-                        this.cseHasLoaded = true;
-                    }, {
-                        once: true
-                    })
-
-                    const formValid = async () => {
-                        try {
-                            await this.validate();
-                            return true;
-                        } catch (error) {
-                            return false;
-                        }
-                    }
-
-                    window.buckarooTask = async () => {
-                        const isValid = await formValid();
-                        if (this.cseHasLoaded && isValid) {
-                            const encryptedCardData = await this.saveEncryptedData();
-                            await this.$wire.updatedEncryptedData(encryptedCardData);
-                        }
-                    };
+            return this.hostedFields(
+                $el,
+                window.buckarooBancontactHostedFields,
+                'buckaroo-bancontact-hosted-fields',
+                async function (paymentData) {
+                    await this.$wire.updatedEncryptedData(paymentData.encryptedCardData);
                 }
-            })
+            );
         },
 
         voucher($el, ajaxUrl) {
             return Object.assign((typeof hyva !== 'undefined' ? hyva.formValidation($el) : {}), {
                 code:'',
                 canSubmit:false,
+                isSubmitting:false,
+                applyingFromPlaceOrder:false,
 
                 updateCode(event) {
                     this.code = event.target.value;
@@ -707,36 +618,54 @@ function initializeBuckarooComponents() {
                 },
 
                 async submit() {
-                    if(!await this.formValid()) {
+                    if (this.isSubmitting || !await this.formValid()) {
                         return;
                     }
 
-                    const params = {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest'
-                        },
-                        credentials: 'same-origin',
-                        body: JSON.stringify({voucherCode: this.code})
-                    };
+                    this.isSubmitting = true;
+                    let response;
+                    try {
+                        const result = await fetch(ajaxUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            },
+                            credentials: 'same-origin',
+                            body: JSON.stringify({voucherCode: this.code})
+                        });
+                        response = await result.json().catch(() => ({}));
+                        if (!result.ok) {
+                            this.displayError(response.message || this.fallbackError());
+                            return;
+                        }
+                    } catch (error) {
+                        this.displayError(this.fallbackError());
+                        return;
+                    } finally {
+                        this.isSubmitting = false;
+                    }
 
-                    const response = await (
-                        await fetch(ajaxUrl, params)
-                    ).json();
+                    this.code = '';
+                    // The server decides whether the vouchers cover the order; this also
+                    // refreshes the price summary
                     await this.$wire.refreshTotals();
 
-                    if (response.error) {
-                        this.displayError(response.error);
-                    } else if(response.remainder_amount === undefined) {
-                        this.displayError(response.message);
-                    } else if (response.remainder_amount == 0) {
-                        this.canSubmit = true;
-                        await this.$wire.setCanSubmit(true);
-                        await hyvaCheckout.order.place();
-                    } else if (response.remainder_amount != 0) {
+                    if (parseFloat(response.remainder_amount) > 0) {
                         this.displaySuccess(response);
+                        return;
                     }
+
+                    this.canSubmit = true;
+                    // When Place Order itself applied the voucher, that placement continues
+                    if (!this.applyingFromPlaceOrder) {
+                        await hyvaCheckout.order.place();
+                    }
+                },
+
+                fallbackError() {
+                    return $el.dataset.errorFallback
+                        || 'The voucher could not be redeemed. Please check the code and try again.';
                 },
 
                 displaySuccess(response) {
@@ -750,7 +679,12 @@ function initializeBuckarooComponents() {
                 register() {
                     window.buckarooTask = async () => {
                         if(!this.canSubmit) {
-                            await this.submit();
+                            this.applyingFromPlaceOrder = true;
+                            try {
+                                await this.submit();
+                            } finally {
+                                this.applyingFromPlaceOrder = false;
+                            }
                         }
                     };
                 },
@@ -814,6 +748,15 @@ function initializeBuckarooComponents() {
             resolve: null,
             reject: null,
             isPaying: false,
+            // Completes the open Apple Pay sheet with the outcome of the order request
+            settleAuthorization: null,
+            // Whether a Place Order click waits for the sheet's authorization; a second authorization on the same
+            // sheet (after a failed one) has no order request to wait for
+            awaitingAuthorization: false,
+            // Milliseconds to wait for the order request before completing the Apple Pay sheet. Apple Pay ends
+            // the session after about 30 seconds; a request still running then is one whose answer from Buckaroo
+            // is late (the order is kept pending for it).
+            authorizationTimeoutMs: 25000,
 
             init() {
                 const hasConfig = this.$el.dataset.hasConfig === 'true';
@@ -902,6 +845,7 @@ function initializeBuckarooComponents() {
                 return new Promise((resolve, reject) => {
                     this.resolve = resolve;
                     this.reject = reject;
+                    this.awaitingAuthorization = true;
 
                     try {
                         // Copies: the Apple Pay session may change the objects it receives,
@@ -940,6 +884,18 @@ function initializeBuckarooComponents() {
              * @returns {object} Status response for Apple Pay session
              */
             async captureFunds(payment) {
+                // Apple's session limit counts from the authorization, so the timeout below does too
+                const authorizedAt = Date.now();
+                const success = { status: window.ApplePaySession.STATUS_SUCCESS, errors: [] };
+                const failure = { status: window.ApplePaySession.STATUS_FAILURE, errors: [] };
+
+                if (!this.awaitingAuthorization) {
+                    // Retry on a sheet whose attempt already failed: no order is placed for it. The shopper
+                    // closes the sheet and uses Place Order again.
+                    return failure;
+                }
+                this.awaitingAuthorization = false;
+
                 try {
                     const billingContact = payment && payment.billingContact
                         ? JSON.stringify(payment.billingContact)
@@ -960,12 +916,25 @@ function initializeBuckarooComponents() {
 
                     await this.$wire.call('updateData', formattedData, billingContact, cardNetwork);
 
-                    this.resolve();
+                    // The order is placed after this (startApplePay). Complete the sheet with the outcome of that
+                    // request instead of reporting success before it ran.
+                    return new Promise((resolveSheet) => {
+                        let settled = false;
+                        const settle = (succeeded) => {
+                            if (settled) {
+                                return;
+                            }
+                            settled = true;
+                            this.settleAuthorization = null;
+                            resolveSheet(succeeded ? success : failure);
+                        };
 
-                    return {
-                        status: window.ApplePaySession.STATUS_SUCCESS,
-                        errors: [],
-                    };
+                        this.settleAuthorization = settle;
+                        const remainingMs = this.authorizationTimeoutMs - (Date.now() - authorizedAt);
+                        setTimeout(() => settle(true), Math.max(0, remainingMs));
+
+                        this.resolve();
+                    });
                 } catch (error) {
                     console.error('[Apple Pay] captureFunds error:', error);
                     this.reject(error);
@@ -1022,7 +991,10 @@ function initializeBuckarooComponents() {
                 // beginPayment() creates the Apple Pay session synchronously inside this click
                 this.beginPayment()
                     .then(() => hyvaCheckout.order.place())
+                    .then((result) => this.completeAuthorization(this.isOrderPlaced(result)))
                     .catch((error) => {
+                        // No order was placed: a sheet waiting for it must not report success
+                        this.completeAuthorization(false);
                         if (error && error.message !== 'Apple Pay was cancelled.') {
                             console.error('[Apple Pay] Payment failed:', error);
                             window.buckaroo.showTemporaryBanner('Apple Pay payment failed. Please try again.', 'error');
@@ -1031,6 +1003,33 @@ function initializeBuckarooComponents() {
                     .finally(() => {
                         this.isPaying = false;
                     });
+            },
+
+            /**
+             * Complete the Apple Pay sheet, if it still waits for the order request
+             * @param {boolean} succeeded
+             */
+            completeAuthorization(succeeded) {
+                if (typeof this.settleAuthorization === 'function') {
+                    this.settleAuthorization(succeeded);
+                }
+            },
+
+            /**
+             * Whether hyvaCheckout.order.place() placed the order. It resolves without an error also when the
+             * server refused the order (it shows the message itself); Hyvä marks a placed order as navigator.finished.
+             * @param {*} result
+             * @returns {boolean}
+             */
+            isOrderPlaced(result) {
+                if (!result) {
+                    return false;
+                }
+                const config = hyvaCheckout.config;
+                if (config && typeof config.isSetFlag === 'function') {
+                    return !!config.isSetFlag('navigator.finished');
+                }
+                return true;
             }
         }));
 
@@ -1743,27 +1742,16 @@ function initializeBuckarooComponents() {
 
         Alpine.data('buckarooMrCash', () => {
             return {
-                cseHasLoaded: false,
-                cardHolder: '',
-                cardNumber: '',
-                cardExpiration: '',
+                oauthTokenError: '',
+                paymentError: '',
+                isPayButtonDisabled: false,
+                hostedFieldsReady: false,
                 init() {
                     if (window.buckaroo && window.buckaroo.mrCash) {
                         Object.assign(this, window.buckaroo.mrCash(this.$el));
                         if (this.register) this.register();
+                        if (this.initHostedFields) this.initHostedFields();
                     }
-                },
-                updateCardHolder(event) {
-                    this.cardHolder = event.target.value;
-                    if (this.onChange) this.onChange();
-                },
-                updateCardNumber(event) {
-                    this.cardNumber = event.target.value;
-                    if (this.onChange) this.onChange();
-                },
-                updateCardExpiration(event) {
-                    this.cardExpiration = event.target.value;
-                    if (this.onChange) this.onChange();
                 }
             };
         });
@@ -1778,23 +1766,4 @@ document.addEventListener('alpine:init', () => {
 // Initialize immediately if Alpine is already loaded
 if (typeof Alpine !== 'undefined' && Alpine.version) {
     initializeBuckarooComponents();
-}
-
-// Performance optimization: Preload critical resources
-if (typeof window !== 'undefined') {
-    const preloadBuckarooSDK = () => {
-        if (!window.buckarooCseHasLoaded) {
-            const link = document.createElement('link');
-            link.rel = 'preload';
-            link.as = 'script';
-            link.href = '//static.buckaroo.nl/script/ClientSideEncryption001.js';
-            document.head.appendChild(link);
-        }
-    };
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', preloadBuckarooSDK);
-    } else {
-        preloadBuckarooSDK();
-    }
 }

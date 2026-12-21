@@ -6,6 +6,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-21
+
+Requires the Buckaroo Magento 2 plugin 2.8.1 or higher; update both together (BTI-2404).
+
+Upgrade notes:
+
+- Bancontact Client Side Encryption has been replaced by Hosted Fields. Hosted Fields for Bancontact needs Bancontact's own Hosted Fields Client ID and Client Secret in the Magento 2 plugin settings.
+- Express buttons on the product page need Magento's standard product form. On a custom product page without it, shoppers get a message instead of an express payment.
+
+### Added
+
+- Hosted Fields for Bancontact: with "Hosted Fields" enabled for Bancontact in the Magento 2 plugin, the card details are entered in the checkout, with the Bancontact placeholders and styling settings; without it the shopper is redirected to Buckaroo. Needs a Magento 2 plugin with Bancontact Hosted Fields (BTI-2256).
+- Express payments show a processing screen and check the product options before they start (BTI-2292).
+- MIT LICENSE file; the license in composer.json now matches it (BTI-2082).
+
+### Changed
+
+- Giftcards use the shared partial-payment flow: the order summary updates after a giftcard is applied and the order can be placed once giftcards cover the total (BTI-2072).
+- Updated the Pay By Bank logo (BTI-2192).
+
+### Removed
+
+- Bancontact Client Side Encryption, and the Client Side Encryption script the checkout loaded on every page (BTI-2256).
+
+### Fixed
+
+- The Apple Pay express button on the product and cart page now shows the "Button type" set in the admin instead of always "Buy"; it falls back to "Buy" with a Magento 2 plugin that doesn't send the setting (BTI-2132).
+- Voucher payment step: the order summary updates right after a voucher is applied, the order is placed once vouchers cover the total, and errors are shown clearly (BTI-2071).
+- The payment fee was not shown as a separate row in the order summary (BTI-1944).
+- The PayPal Express and Apple Pay assets loaded on the product and cart pages when the payment method was disabled (BTI-1382).
+- The Apple Pay sheet on the checkout page did not report the real outcome of the order (BTI-2293).
+- The order summary moved below the payment form when Riverty was selected (BTI-2313, [#164](https://github.com/buckaroo-it/Magento2_Hyva_Checkout/issues/164)).
+- After a partial giftcard or voucher payment, payment methods that can't pay the remaining amount were still shown (BTI-2330).
+
+### Security
+
+- Security update (BTI-2200).
+
 ## [2.4.0] - 2026-11-09
 
 Requires the Buckaroo Magento 2 plugin 2.7.5 or higher.
@@ -245,7 +283,8 @@ Requires the Buckaroo Magento 2 plugin 1.50.1 or higher.
 
 - Initial release, with support for Riverty (Afterpay), Apple Pay, Bancontact, Billink, credit and debit cards (including client-side encryption), giftcards, Giropay, iDEAL, In3, Klarna, PayPerEmail, SEPA Direct Debit, Tinka and Buckaroo Voucher.
 
-[Unreleased]: https://github.com/buckaroo-it/Magento2_Hyva_Checkout/compare/v2.4.0...develop
+[Unreleased]: https://github.com/buckaroo-it/Magento2_Hyva_Checkout/compare/v2.5.0...develop
+[2.5.0]: https://github.com/buckaroo-it/Magento2_Hyva_Checkout/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/buckaroo-it/Magento2_Hyva_Checkout/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/buckaroo-it/Magento2_Hyva_Checkout/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/buckaroo-it/Magento2_Hyva_Checkout/compare/v2.1.0...v2.2.0

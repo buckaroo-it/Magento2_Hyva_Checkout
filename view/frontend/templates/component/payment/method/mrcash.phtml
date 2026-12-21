@@ -2,68 +2,60 @@
 
 declare(strict_types=1);
 /** @var Escaper $escaper */
-/** @var \Buckaroo\HyvaCheckout\Magewire\Checkout\Payment\Method\MrCash $magewire */
+/** @var \Buckaroo\HyvaCheckout\Magewire\Payment\Method\MrCash $magewire */
 
 use Magento\Framework\Escaper;
 
 ?>
 <div class="col-span-6">
-    <?php if ($magewire->showClientSideEncryption()) {
-    ?>
-        <form x-data="buckarooMrCash" novalidate>
+    <?php if ($magewire->showHostedFields()): ?>
+        <form x-data="buckarooMrCash"
+              data-buckaroo-hosted-fields-settings="<?= $escaper->escapeHtmlAttr(json_encode($magewire->getHostedFieldsSettings())) ?>"
+              novalidate>
             <div class="flex flex-col gap-y-2 field field-reserved">
-                <label for="buckaroo_mrcash_card_holder">
-                    <?= $escaper->escapeHtml(__('Name on card:')); ?>
+                <label id="bc-name-label" for="bc-name-wrapper">
+                    <?= $escaper->escapeHtml(__('Cardholder Name:')); ?>
                     <span class="text-red-600">*</span>
                 </label>
-                <input
-                    type="text"
-                    x-bind:value="cardHolder"
-                    @input="updateCardHolder"
-                    data-validate='{"bk-validateCardHolderName": true}'
-                    id="buckaroo_mrcash_card_holder"
-                    name="buckaroo_mrcash_card_holder"
-                    placeholder="<?= $escaper->escapeHtml(__('John Doe')); ?>"
-                />
+                <div id="bc-name-wrapper"
+                     class="buckaroo-hosted-field">
+                </div>
+                <div id="bc-name-error" class="text-red-600 text-sm"></div>
             </div>
 
             <div class="field field-reserved">
-                <div class="flex gap-x-2">
-                    <div class="flex flex-col gap-y-2  w-8/12">
-                        <label for="buckaroo_mrcash_card_number">
-                            <?= $escaper->escapeHtml(__('Card number:')); ?>
+                <div class="flex gap-x-2 gap-y-2">
+                    <div class="flex flex-col gap-y-2 w-8/12">
+                        <label id="bc-number-label" for="bc-number-wrapper">
+                            <?= $escaper->escapeHtml(__('Card Number:')); ?>
                             <span class="text-red-600">*</span>
                         </label>
-                        <input
-                            type="text"
-                            x-bind:value="cardNumber"
-                            @input="updateCardNumber"
-                            data-validate='{"bk-validateCardNumber": true}'
-                            id="buckaroo_mrcash_card_number"
-                            name="buckaroo_mrcash_card_number"
-                            placeholder="<?= $escaper->escapeHtml(__('0000 0000 0000 0000')); ?>"
-                        />
+                        <div id="bc-number-wrapper"
+                             class="buckaroo-hosted-field">
+                        </div>
+                        <div id="bc-number-error" class="text-red-600 text-sm"></div>
                     </div>
 
-                    <div class="flex flex-col gap-y-2  w-4/12">
-                        <label for="buckaroo_mrcash_card_expiration">
-                            <?= $escaper->escapeHtml(__('Expiration:')); ?>
+                    <div class="flex flex-col gap-y-2 w-4/12">
+                        <label id="bc-expiry-label" for="bc-expiry-wrapper">
+                            <?= $escaper->escapeHtml(__('Expiry Date:')); ?>
                             <span class="text-red-600">*</span>
                         </label>
-                        <input
-                            type="text"
-                            maxlength="5"
-                            x-bind:value="cardExpiration"
-                            @input="updateCardExpiration"
-                            data-validate='{"bk-ValidateYear": true, "bk-ValidateMonth": true}'
-                            id="buckaroo_mrcash_card_expiration"
-                            name="buckaroo_mrcash_card_expiration"
-                            placeholder="<?= $escaper->escapeHtml(__('MM/YY')); ?>"
-                        />
+                        <div id="bc-expiry-wrapper"
+                             class="buckaroo-hosted-field">
+                        </div>
+                        <div id="bc-expiry-error" class="text-red-600 text-sm"></div>
                     </div>
                 </div>
             </div>
+
+            <div class="field">
+                <span><?= $escaper->escapeHtml(__('Please make sure all fields are filled in correctly before proceeding.')); ?></span>
+                <a class="text-gray-500 hover:text-gray-800 float-right ml-2" href="#" @click.prevent="resetHostedFields"><?= $escaper->escapeHtml(__('Clear')); ?></a>
+            </div>
+
+            <div x-show="oauthTokenError" class="field text-red-600 text-sm" x-text="oauthTokenError"></div>
+            <div x-show="paymentError" class="field text-red-600 text-sm" x-text="paymentError"></div>
         </form>
-    <?php
-    } ?>
+    <?php endif; ?>
 </div>

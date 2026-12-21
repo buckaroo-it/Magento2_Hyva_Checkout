@@ -1,0 +1,19 @@
+<?php
+/**
+ * Translated texts for the shared express button helpers (js/express-product.js) - Hyvä (no RequireJS).
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+$texts = [
+    'processingTitle' => (string)__('Your payment is being processed.'),
+    'processingNote' => (string)__('Please do not close or refresh this page.'),
+    'noProductForm' => (string)__('Please select your product options and use Add to Cart.'),
+    'invalidQty' => (string)__('Please enter a quantity greater than 0.'),
+];
+?>
+<script>
+    window.BuckarooHyvaExpressTexts = <?= /* @noEscape */ json_encode($texts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+</script>
+<?php if (isset($hyvaCsp)) { $hyvaCsp->registerInlineScript(); } ?>

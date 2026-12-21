@@ -43,7 +43,7 @@ This repository is for **Hyvä Checkout**. If you use **Hyvä React Checkout**, 
 
 | Requirement | Supported versions |
 |---|---|
-| Buckaroo Magento 2 plugin | 2.7.5 or higher |
+| Buckaroo Magento 2 plugin | 2.8.1 or higher |
 | Hyvä Checkout | 1.1.8 or higher |
 
 Magento, PHP and Composer requirements come from the [main plugin](https://github.com/buckaroo-it/Magento2). You also need a Buckaroo account — don't have one yet? [Request an account](https://www.buckaroo.nl/start).
@@ -123,6 +123,17 @@ We follow semantic versioning (`MAJOR.MINOR.PATCH`):
 - **PATCH** — bug fixes and hotfixes only.
 
 All changes are documented on the [releases page](https://github.com/buckaroo-it/Magento2_Hyva_Checkout/releases).
+
+---
+
+## License
+
+This module is released under the [MIT License](LICENSE).
+
+The Buckaroo name, logo and other Buckaroo brand assets are trademarks of
+Buckaroo B.V. and are not covered by the MIT License. The license grants rights
+to the source code only; it does not grant permission to use the Buckaroo brand
+to endorse or promote derived works.
 
 ---
 

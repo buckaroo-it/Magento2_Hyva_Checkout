@@ -10,6 +10,10 @@
 
     var READY_ATTEMPTS = 100;
     var READY_DELAY_MS = 100;
+    // Milliseconds to wait for the order request before completing the Apple Pay sheet. Apple Pay ends the
+    // session after about 30 seconds; a request still running then is one whose answer from Buckaroo is late
+    // (the order is kept pending for it).
+    var AUTHORIZATION_TIMEOUT_MS = 25000;
 
     function whenReady(isReady, callback, attempt) {
         attempt = attempt || 0;
@@ -112,6 +116,8 @@
             }
 
             self.button.setAttribute('buttonstyle', self.config.buttonStyle || 'black');
+            // Older Magento 2 plugin versions don't send buttonType; Apple's button throws on type=""
+            self.button.setAttribute('type', self.config.buttonType || 'buy');
             if (self.config.cultureCode) {
                 self.button.setAttribute('locale', self.config.cultureCode);
             }
@@ -157,36 +163,21 @@
     };
 
     /**
-     * Product page: the add-to-cart form must be complete before the sheet opens
+     * Product page: same check as the Add to Cart button, before the sheet opens; the product, quantity and
+     * options are read from the form at this moment
      */
     ApplePayExpress.prototype.readProduct = function () {
-        var form = document.getElementById('product_addtocart_form');
-        if (!form) {
-            this.showError('Unable to find the product form.');
-            return false;
-        }
-        if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
-            form.reportValidity();
+        var express = window.BuckarooHyvaExpress;
+        if (!express || !express.productSelection.validate(this.showError.bind(this))) {
             return false;
         }
 
-        var data = new FormData(form);
-        var options = {};
-        data.forEach(function (value, key) {
-            var match = /^super_attribute\[(\d+)\]$/.exec(key);
-            if (match && value !== '') {
-                options[match[1]] = value;
-            }
-        });
-
-        var productId = data.get('product');
-        var qty = parseFloat(data.get('qty') || '1');
-        if (!productId || !(qty > 0)) {
-            this.showError('Please check the product and quantity.');
-            return false;
-        }
-
-        this.productSelected = { id: productId, qty: qty, selected_options: options };
+        var selection = express.productSelection.read();
+        this.productSelected = {
+            id: selection.id,
+            qty: parseFloat(selection.qty),
+            selected_options: selection.selected_options
+        };
         return true;
     };
 
@@ -373,26 +364,54 @@
             }
         };
 
-        return this.post('buckaroo/applepay/saveOrder', { payment: payment, extra: extra })
-            .then(function (result) {
-                self.busy = false;
-                if (result && result.success === true) {
-                    var redirect = result.data && result.data.RequiredAction && result.data.RequiredAction.RedirectURL;
-                    setTimeout(function () {
-                        window.location.href = redirect || self.url('checkout/onepage/success/');
-                    }, 1000);
-                    return { status: window.ApplePaySession.STATUS_SUCCESS, errors: [] };
+        var success = { status: window.ApplePaySession.STATUS_SUCCESS, errors: [] };
+        var processing = window.BuckarooHyvaExpress && window.BuckarooHyvaExpress.processing;
+
+        if (processing) {
+            processing.show();
+        }
+
+        // Always resolve, so the Apple Pay sheet is completed instead of waiting for Apple's timeout
+        return new Promise(function (resolve) {
+            var settled = false;
+            var settle = function (succeeded) {
+                // A failure removes the overlay, also when the sheet was already completed by the timeout:
+                // the order request can fail after that
+                if (!succeeded && processing) {
+                    processing.hide();
                 }
-                self.showError(result && typeof result.error === 'string' && result.error
-                    ? result.error
-                    : 'Apple Pay payment failed. Please try again.');
-                return failure;
-            })
-            .catch(function () {
-                self.busy = false;
-                self.showError('Apple Pay payment failed. Please try again.');
-                return failure;
-            });
+                if (!settled) {
+                    settled = true;
+                    resolve(succeeded ? success : failure);
+                }
+            };
+
+            setTimeout(function () {
+                settle(true);
+            }, AUTHORIZATION_TIMEOUT_MS);
+
+            self.post('buckaroo/applepay/saveOrder', { payment: payment, extra: extra })
+                .then(function (result) {
+                    self.busy = false;
+                    if (result && result.success === true) {
+                        var redirect = result.data && result.data.RequiredAction && result.data.RequiredAction.RedirectURL;
+                        setTimeout(function () {
+                            window.location.href = redirect || self.url('checkout/onepage/success/');
+                        }, 1000);
+                        settle(true);
+                        return;
+                    }
+                    self.showError(result && typeof result.error === 'string' && result.error
+                        ? result.error
+                        : 'Apple Pay payment failed. Please try again.');
+                    settle(false);
+                })
+                .catch(function () {
+                    self.busy = false;
+                    self.showError('Apple Pay payment failed. Please try again.');
+                    settle(false);
+                });
+        });
     };
 
     ApplePayExpress.prototype.showError = function (message) {

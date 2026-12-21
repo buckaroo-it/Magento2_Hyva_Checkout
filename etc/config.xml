@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Buckaroo Magento 2 payment module (https://www.buckaroo.eu/)
+ *
+ * Copyright (c) Buckaroo B.V.
+ * See LICENSE for license details.
+ *
+ * Support: support@buckaroo.nl
+ *
+ * @copyright Copyright (c) Buckaroo B.V.
+ * @license   MIT
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <sales>
+            <totals_sort>
+                <buckaroo_fee>15</buckaroo_fee>
+            </totals_sort>
+        </sales>
+    </default>
+</config>
