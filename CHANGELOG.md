@@ -6,8 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-Requires the Buckaroo Magento 2 plugin 2.8.1 or higher (BTI-2404).
-
 ### Added
 
 - Hosted Fields for Bancontact: with "Hosted Fields" enabled for Bancontact in the Magento 2 plugin, the card details are entered in the checkout, with the Bancontact placeholders and styling settings; without it the shopper is redirected to Buckaroo. Needs a Magento 2 plugin with Bancontact Hosted Fields (BTI-2256).
